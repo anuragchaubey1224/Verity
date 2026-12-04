@@ -26,8 +26,9 @@ services:
       - "6333:6333"
     volumes:
       - qdrant_data:/qdrant/storage
+    # The Qdrant image has no wget; 6333 is 18BD in /proc/net/tcp.
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:6333/readyz || exit 1"]
+      test: ["CMD", "grep", "-q", "00000000:18BD 00000000:0000 0A", "/proc/net/tcp"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -54,7 +55,7 @@ services:
       - "8001:8000"
     env_file: .env
     environment:
-      POSTGRES_URL: postgresql+asyncpg://postgres:password@postgres:5432/verity
+      POSTGRES_URL: postgresql+asyncpg://postgres:password@postgres:5432/verity?sslmode=disable
       QDRANT_URL: http://qdrant:6333
       REDIS_URL: redis://redis:6379/0
     volumes:
@@ -77,7 +78,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      POSTGRES_URL: postgresql+asyncpg://postgres:password@postgres:5432/verity
+      POSTGRES_URL: postgresql+asyncpg://postgres:password@postgres:5432/verity?sslmode=disable
       QDRANT_URL: http://qdrant:6333
       REDIS_URL: redis://redis:6379/0
     volumes:

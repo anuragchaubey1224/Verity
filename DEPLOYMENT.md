@@ -102,8 +102,10 @@ Frontend (Vercel): `NEXT_PUBLIC_API_URL=https://<HF_USERNAME>-<HF_SPACE_NAME>.hf
 - **Frontend:** Vercel rebuilds on every push to `main` (native Git integration).
 - **Backend:** the GitHub Action pushes the repo to the HF Space, which rebuilds
   the Docker image; `deploy/hf/start.sh` runs `alembic upgrade head`, starts the
-  Celery worker and Uvicorn as supervised siblings, and exits non-zero if either
-  dies so the platform restarts the container.
+  Celery worker and Uvicorn. Uvicorn is the primary process: if the Celery worker
+  exits (for example, because the Upstash command quota is exhausted), the API
+  stays available, but background ingestion will not work until Redis is
+  available and the Space is restarted.
 
 So after the initial setup, **`git push` → both frontend and backend update.**
 
@@ -143,3 +145,9 @@ the frontend retries cold-start failures with backoff and a "waking up" message.
 > files under `data/uploads/` are lost on restart/rebuild; chunks and vectors
 > remain in Postgres/Qdrant. Move originals to S3/R2 if you need re-ingestion
 > from the source file.
+
+> **Upstash quota:** if Redis returns `max requests limit exceeded`, Celery
+> cannot accept or process background ingestion tasks. Auth and other API
+> routes can remain available, but restore Redis quota (wait for reset, select
+> a suitable plan, or configure a replacement database) and restart the Space
+> to resume background ingestion.

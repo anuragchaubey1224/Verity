@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Entrypoint for the Hugging Face Space: migrate -> celery worker + uvicorn.
-#
-# Both processes are supervised: if either dies the container exits non-zero so
-# the platform restarts it. Previously Celery was orphaned in the background —
-# the Space stayed "healthy" while async ingestion was silently dead.
+# The API is the primary service; a Redis/Celery failure must not take auth and
+# other API routes offline.
 set -euo pipefail
 
 echo "[start] applying database migrations..."
@@ -35,14 +33,14 @@ shutdown() {
 }
 trap shutdown TERM INT
 
-# Wait for whichever process exits first, then stop the other and let the
-# platform restart the container.
+# Keep the API available if the optional background worker exits. The worker
+# can fail independently, for example when the Redis quota is exhausted.
 set +e
-wait -n "$CELERY_PID" "$UVICORN_PID"
+wait "$UVICORN_PID"
 EXIT_CODE=$?
 set -e
 
-echo "[start] a supervised process exited (code=$EXIT_CODE) — restarting container" >&2
+echo "[start] Uvicorn exited (code=$EXIT_CODE) — stopping container" >&2
 shutdown
 wait || true
 exit 1

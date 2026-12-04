@@ -31,7 +31,9 @@ def _normalize(raw_url: str) -> tuple[str, dict]:
     host = parts.hostname or ""
     is_local = host in ("localhost", "127.0.0.1", "")
     # Managed Postgres (Neon, etc.) requires TLS; local docker does not.
-    if not is_local or sslmode in ("require", "verify-ca", "verify-full"):
+    if sslmode != "disable" and (
+        not is_local or sslmode in ("require", "verify-ca", "verify-full")
+    ):
         connect_args["ssl"] = ssl.create_default_context()
 
     return clean, connect_args
