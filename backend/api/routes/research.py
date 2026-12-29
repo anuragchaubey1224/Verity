@@ -280,11 +280,16 @@ async def ingest_async(request: IngestRequest, current_user: User = Depends(get_
     """Async ingest — queues a background task and returns immediately."""
     from backend.workers.tasks import ingest_document_task
 
-    task = ingest_document_task.delay(
-        source=request.source,
-        title=request.title,
-        domain=request.domain,
-        user_id=str(current_user.id),
+    # The owner is part of the task id, so status lookups can be authorised
+    # without a separate ownership table.
+    task = ingest_document_task.apply_async(
+        kwargs=dict(
+            source=request.source,
+            title=request.title,
+            domain=request.domain,
+            user_id=str(current_user.id),
+        ),
+        task_id=f"{current_user.id}.{uuid.uuid4()}",
     )
     return AsyncIngestResponse(
         task_id=task.id,
@@ -296,6 +301,9 @@ async def ingest_async(request: IngestRequest, current_user: User = Depends(get_
 @router.get("/tasks/{task_id}", response_model=TaskStatusResponse)
 async def get_task_status(task_id: str, current_user: User = Depends(get_current_user)):
     """Check the status of a background ingestion task."""
+    if not task_id.startswith(f"{current_user.id}."):
+        raise HTTPException(status_code=404, detail="Task not found")
+
     result = AsyncResult(task_id, app=celery_app)
 
     match result.state:
