@@ -237,7 +237,9 @@ async def upload_file(
     db: AsyncSession = Depends(get_db),
 ):
     """Upload a PDF (or any file) directly — saved locally then ingested through the full pipeline."""
-    upload_dir = Path("data/uploads")
+    # One directory per request: two users uploading "paper.pdf" at the same
+    # time must not overwrite each other's file mid-ingestion.
+    upload_dir = Path("data/uploads") / uuid.uuid4().hex
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     safe_name = Path(file.filename).name if file.filename else "upload.pdf"

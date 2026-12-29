@@ -1,10 +1,17 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from backend.core.url_safety import validate_public_url
 
 
 class IngestRequest(BaseModel):
-    source: str = Field(description="File path or URL to ingest")
+    source: str = Field(description="Public http(s) URL to ingest (files go through /research/upload)")
     title: str = Field(description="Human-readable document title")
     domain: str | None = Field(default=None, description="Optional domain tag for filtering during retrieval")
+
+    @field_validator("source")
+    @classmethod
+    def source_must_be_public_url(cls, value: str) -> str:
+        return validate_public_url(value)
 
 
 class IngestResponse(BaseModel):

@@ -165,7 +165,7 @@ export default function IngestPage() {
             </div>
           ) : (
             <div className="space-y-1.5">
-              <label htmlFor="src-url" className="text-xs font-medium text-foreground">URL or file path</label>
+              <label htmlFor="src-url" className="text-xs font-medium text-foreground">Public URL</label>
               <Input
                 id="src-url"
                 value={urlSource}

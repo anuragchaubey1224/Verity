@@ -231,7 +231,7 @@ python -m scripts.build_raptor --domain ml
 | POST | `/auth/login` | Log in → returns JWT |
 | GET | `/auth/me` | Current authenticated user |
 | POST | `/research/upload` | Upload a file (multipart) → ingest into your KB |
-| POST | `/research/ingest` | Sync ingest from a path/URL |
+| POST | `/research/ingest` | Sync ingest from a public http(s) URL |
 | POST | `/research/ingest/async` | Async ingest via Celery |
 | GET | `/research/tasks/{id}` | Check async task status |
 | POST | `/research/query` | Query knowledge base (full agentic) |
