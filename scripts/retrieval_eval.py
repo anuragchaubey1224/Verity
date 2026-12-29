@@ -24,8 +24,7 @@ import numpy as np
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from backend.ingestion.chunking.factory import get_chunker
-from backend.ingestion.cleaning.text_cleaner import clean_page_text, is_clean_chunk
+from backend.ingestion.chunking.document import build_chunks
 from backend.ingestion.embedding.embedding_service import get_embedding_service
 from backend.ingestion.parsers.pdf_parser import PDFParser
 from backend.retrieval.dense_retriever import RetrievedChunk
@@ -57,12 +56,10 @@ def build_corpus(corpus_dir: str) -> dict[str, list]:
     corpus, titles = {}, {}
     for path in sorted(glob.glob(os.path.join(corpus_dir, "*.pdf"))):
         pages = PDFParser(extract_images=False).parse(path)
-        for page in pages:
-            page.text = clean_page_text(page.text)
-        chunks = get_chunker("pdf").chunk([p for p in pages if p.text.strip()])
+        title = os.path.basename(path)[:-4]
         doc_id = str(uuid.uuid5(uuid.NAMESPACE_URL, os.path.basename(path)))
-        corpus[doc_id] = [c for c in chunks if is_clean_chunk(c.text)]
-        titles[doc_id] = os.path.basename(path)[:-4]
+        corpus[doc_id] = build_chunks(pages, "pdf", title)
+        titles[doc_id] = title
     return corpus, titles
 
 
@@ -112,7 +109,7 @@ async def main(args) -> None:
     await load_postgres(engine, corpus)
 
     def dense(query: str) -> list[RetrievedChunk]:
-        vector = np.array(embedder.embed_query(query) if hasattr(embedder, "embed_query") else embedder.embed_one(query), dtype=np.float32)
+        vector = np.array(embedder.embed_one(query), dtype=np.float32)
         sims = matrix @ (vector / np.linalg.norm(vector))
         return [
             RetrievedChunk(flat[i][1].text, flat[i][0], flat[i][1].chunk_index, flat[i][1].page_number, float(sims[i]), None)

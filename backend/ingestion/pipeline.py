@@ -17,9 +17,8 @@ from backend.ingestion.parsers.docx_parser import DOCXParser
 from backend.ingestion.parsers.txt_parser import TXTParser
 from backend.ingestion.parsers.web_parser import WebParser
 from backend.ingestion.parsers.base import BaseParser
-from backend.ingestion.chunking.factory import get_chunker
+from backend.ingestion.chunking.document import build_chunks
 from backend.ingestion.embedding.embedding_service import get_embedding_service
-from backend.ingestion.cleaning.text_cleaner import clean_page_text, is_clean_chunk
 from backend.ingestion.graph.entity_extractor import extract_entities
 from sqlalchemy import select
 
@@ -84,7 +83,6 @@ async def ingest_document(
             return existing
 
     parser = _get_parser(doc_type)
-    chunker = get_chunker(doc_type)
 
     # Steps 1-5 are CPU/network-bound and synchronous (PyMuPDF, trafilatura,
     # langchain splitters, ONNX inference). Offload them to worker threads so
@@ -95,22 +93,10 @@ async def ingest_document(
     pages = await asyncio.to_thread(parser.parse, source)
     log.info("[pipeline] parsed %d pages", len(pages))
 
-    # Step 2: Clean pages (remove noise before chunking)
-    log.info("[pipeline] step 2/7 — cleaning %d pages...", len(pages))
-    for page in pages:
-        page.text = clean_page_text(page.text)
-    pages = [p for p in pages if p.text.strip()]
-    log.info("[pipeline] %d pages remain after cleaning", len(pages))
-
-    # Step 3: Chunk
-    log.info("[pipeline] step 3/7 — chunking...")
-    text_chunks = await asyncio.to_thread(chunker.chunk, pages)
-    raw_count = len(text_chunks)
-
-    # Step 4: Filter low-quality chunks
-    log.info("[pipeline] step 4/7 — filtering chunks...")
-    text_chunks = [c for c in text_chunks if is_clean_chunk(c.text)]
-    log.info("[pipeline] kept %d/%d chunks after filter", len(text_chunks), raw_count)
+    # Steps 2-4: Clean, chunk, filter, add title context
+    log.info("[pipeline] step 2-4/7 — cleaning and chunking %d pages...", len(pages))
+    text_chunks = await asyncio.to_thread(build_chunks, pages, doc_type, title)
+    log.info("[pipeline] built %d chunks", len(text_chunks))
 
     # Step 5: Embed
     log.info("[pipeline] step 5/7 — embedding %d chunks...", len(text_chunks))

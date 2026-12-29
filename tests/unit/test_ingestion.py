@@ -3,6 +3,7 @@ import tempfile
 
 import pytest
 
+from backend.ingestion.chunking.document import build_chunks
 from backend.ingestion.chunking.recursive_chunker import RecursiveChunker
 from backend.ingestion.cleaning.text_cleaner import clean_page_text
 from backend.ingestion.parsers.base import ParsedPage
@@ -57,3 +58,12 @@ def test_clean_page_text_repairs_pdf_ligatures_and_hyphenation():
     cleaned = clean_page_text("An e\ufb03cient retrie-\nval method for zero-shot search.")
     assert "efficient retrieval method" in cleaned
     assert "zero-shot" in cleaned
+
+
+def test_build_chunks_adds_title_without_rescuing_junk():
+    body = "Retrieval augmented generation grounds answers in retrieved passages. " * 8
+    chunks = build_chunks([ParsedPage(text=body, page_number=3)], "pdf", " My Paper ")
+    assert chunks
+    assert all(c.text.startswith("My Paper\n") and c.page_number == 3 for c in chunks)
+    assert chunks[0].word_count == len(chunks[0].text.split())
+    assert build_chunks([ParsedPage(text="too short", page_number=1)], "pdf", "My Paper") == []
