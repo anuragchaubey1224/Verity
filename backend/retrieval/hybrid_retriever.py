@@ -137,7 +137,10 @@ class HybridRetriever:
 
         if self.use_rerank and fused:
             from backend.retrieval.reranker import rerank
-            final = rerank(query, fused[:settings.rerank_candidates], top_k)
+            # CPU-bound ONNX inference: keep it off the event loop.
+            final = await loop.run_in_executor(
+                _thread_pool, rerank, query, fused[:settings.rerank_candidates], top_k
+            )
         else:
             final = fused[:top_k]
 
