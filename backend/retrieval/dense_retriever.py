@@ -18,6 +18,7 @@ class RetrievedChunk:
     page_number: int | None
     score: float
     domain: str | None
+    rerank_score: float | None = None  # cross-encoder logit, if reranked
 
 
 class DenseRetriever:

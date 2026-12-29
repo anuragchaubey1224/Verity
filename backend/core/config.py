@@ -71,9 +71,14 @@ class Settings(BaseSettings):
         default=30,
         description="How many fused candidates to rerank before taking top_k"
     )
+    rerank_relevance_threshold: float = Field(
+        default=-6.0,
+        description="KB miss if the best cross-encoder score is below this. Measured on ms-marco-MiniLM: "
+                    "off-topic questions score -11 to -8.7, on-topic ones -3.7 and up."
+    )
     web_fallback_threshold: float = Field(
         default=0.6,
-        description="If best dense cosine score is below this, treat as KB miss and fall back to web "
+        description="Used only when the reranker is off: if the best dense cosine score is below this, fall back to web "
                     "search. bge-small scores any English text ~0.45-0.55, so a low bar wrongly keeps "
                     "off-topic queries in the KB and never triggers web search. Tune per embedding model."
     )

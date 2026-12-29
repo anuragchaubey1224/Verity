@@ -46,7 +46,7 @@ def rerank(query: str, chunks: list[RetrievedChunk], top_k: int) -> list[Retriev
         return chunks[:top_k]
 
     for chunk, score in zip(chunks, scores):
-        chunk.score = round(float(score), 4)
+        chunk.score = chunk.rerank_score = round(float(score), 4)
     ranked = sorted(chunks, key=lambda c: c.score, reverse=True)
     log.info("[rerank] reranked %d candidates -> top %d", len(chunks), top_k)
     return ranked[:top_k]

@@ -19,6 +19,7 @@ from backend.core.llm import async_llm as _async_llm, provider_kwargs
 from backend.retrieval.hybrid_retriever import HybridRetriever
 from backend.retrieval.dense_retriever import RetrievedChunk
 from backend.retrieval.query_rewriter import condense_query
+from backend.retrieval.relevance import is_kb_miss
 from backend.retrieval.web_searcher import search_web
 
 _stream_retriever = HybridRetriever(use_hyde=False, use_graph=False)
@@ -421,14 +422,7 @@ async def query_stream(
             yield "data: {\"type\": \"done\"}\n\n"
             return
 
-        # Cosine similarity threshold — meaningful relevance signal.
-        # BAAI/bge-small scores any English text ~0.45-0.55, so an off-topic query
-        # (e.g. a sports result against an ML-papers KB) still clears a low bar and
-        # never reaches web search. Threshold is configurable via WEB_FALLBACK_THRESHOLD.
-        # RRF scores (0.013-0.033) are rank-based, useless for this decision.
-        needs_web = (not doc_scoped) and (
-            not active_chunks or best_dense_score < settings.web_fallback_threshold
-        )
+        needs_web = (not doc_scoped) and is_kb_miss(active_chunks, best_dense_score)
 
         if needs_web:
             yield f"data: {json.dumps({'type': 'token', 'content': '_Searching the web..._\n\n'})}\n\n"
