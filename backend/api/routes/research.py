@@ -515,7 +515,7 @@ async def query_stream(
         if web_search_used:
             methods = ["Web Search"]
         else:
-            methods = ["Dense (Qdrant)", "Sparse BM25"]
+            methods = ["Dense (Qdrant)", "Keyword (Postgres FTS)"]
             if settings.enable_reranker:
                 methods.append("Cross-Encoder Rerank")
             if doc_scoped:

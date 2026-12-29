@@ -76,7 +76,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     A([Query]) --> HY[HyDE: generate hypothetical answer<br/>used as dense query - full path only]
-    A --> SP[Tokenize for BM25]
+    A --> SP[Keyword query: OR of stemmed terms]
 
     subgraph Stage1["Stage 1 — Candidate fetch (concurrent)"]
         HY --> D[Qdrant cosine search<br/>top 20]

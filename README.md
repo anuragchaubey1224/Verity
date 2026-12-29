@@ -29,7 +29,7 @@ Verity: [reads 5 relevant chunks from ingested papers]
      ↓
 [Hybrid Retriever]
   ├── HyDE Dense (Qdrant)    ← hypothetical document embedding
-  ├── Sparse BM25 (Postgres) ← keyword full-text search
+  ├── Sparse (Postgres FTS)  ← keyword full-text search
   └── Graph Entity (Qdrant)  ← entity-overlap matching
      ↓
 [RRF Fusion → Cross-Encoder Rerank]
@@ -276,6 +276,32 @@ Verity/
 ---
 
 ## Evaluation
+
+### Retrieval benchmark
+
+30 questions over 13 arXiv papers; a hit means the passage that answers the
+question was retrieved. It runs the production chunking, keyword search, fusion
+and reranking code, with no LLM calls:
+
+```bash
+docker run -d --rm --name verity-eval-pg -e POSTGRES_PASSWORD=eval -p 55432:5432 postgres:16-alpine
+python -m scripts.retrieval_eval      # expects the PDFs in data/arxiv_papers/
+```
+
+| Final ranking (dense + keyword + rerank) | Before | After |
+|---|---|---|
+| hit@1 | 0.47 | **0.53** |
+| hit@5 | 0.77 | **0.83** |
+| hit@8 | 0.83 | **0.90** |
+| MRR@8 | 0.61 | **0.65** |
+
+"After" covers a keyword-search fix (it returned nothing for 27 of the 30
+questions) and prefixing each chunk with its document title. With 30 questions,
+one question is worth 0.033, so read small differences as noise.
+
+### Answer quality (LLM-as-judge)
+
+The table below was measured before the changes above.
 
 An LLM-as-judge harness scores the pipeline on four metrics — **faithfulness,
 answer relevancy, context recall, context precision** — over a golden Q/A set,
