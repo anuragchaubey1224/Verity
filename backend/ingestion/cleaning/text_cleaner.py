@@ -1,5 +1,6 @@
 import logging
 import re
+import unicodedata
 
 log = logging.getLogger("verity.ingestion.cleaning")
 
@@ -19,6 +20,9 @@ _URL_ONLY_LINE = re.compile(r"^\s*https?://\S+\s*$")
 # PDF text extraction can emit these (notably NUL \x00), and PostgreSQL's TEXT type
 # rejects NUL bytes outright — strip them before anything touches the DB.
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+# A word split across two lines by PDF layout: "retrie-\nval" → "retrieval"
+_HYPHEN_BREAK = re.compile(r"(?<=[a-z])-[ \t]*\n[ \t]*(?=[a-z])")
 
 # Section headings that signal non-content (truncate everything after these)
 _NOISE_SECTION_HEADING = re.compile(
@@ -40,6 +44,11 @@ def clean_page_text(text: str) -> str:
     """
     # Strip DB-hostile control bytes first (NUL etc. from PDF extraction)
     text = _CONTROL_CHARS.sub("", text)
+
+    # PDFs emit ligatures ("eﬃcient") that neither keyword search nor the
+    # tokenizer matches against "efficient"; NFKC expands them.
+    text = unicodedata.normalize("NFKC", text)
+    text = _HYPHEN_BREAK.sub("", text)
 
     # Truncate at noise section headings
     match = _NOISE_SECTION_HEADING.search(text)

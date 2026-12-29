@@ -51,3 +51,9 @@ def test_clean_page_text_strips_control_chars():
     assert "\x0b" not in cleaned
     assert "Readable sentence one" in cleaned
     assert "Readable sentence two" in cleaned
+
+
+def test_clean_page_text_repairs_pdf_ligatures_and_hyphenation():
+    cleaned = clean_page_text("An e\ufb03cient retrie-\nval method for zero-shot search.")
+    assert "efficient retrieval method" in cleaned
+    assert "zero-shot" in cleaned
