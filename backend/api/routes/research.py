@@ -18,6 +18,7 @@ from backend.core.config import settings
 from backend.core.llm import async_llm as _async_llm, provider_kwargs
 from backend.retrieval.hybrid_retriever import HybridRetriever
 from backend.retrieval.dense_retriever import RetrievedChunk
+from backend.retrieval.query_rewriter import condense_query
 from backend.retrieval.web_searcher import search_web
 
 _stream_retriever = HybridRetriever(use_hyde=False, use_graph=False)
@@ -365,10 +366,15 @@ async def query_stream(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    # Follow-ups ("what about its limitations?") are resolved against the
+    # history before anything searches with them. The generator still gets the
+    # user's own words plus the history.
+    search_query = await condense_query(request.query, conversation_history)
+
     # Domain guard — fast binary check before retrieval
     if request.domain and request.domain != "all" and request.domain in _DOMAIN_LABELS:
         domain_label = _DOMAIN_LABELS[request.domain]
-        is_on_domain = await _check_domain(request.query, domain_label)
+        is_on_domain = await _check_domain(search_query, domain_label)
         if not is_on_domain:
             async def _refuse():
                 msg = (
@@ -382,7 +388,7 @@ async def query_stream(
     # Retrieval — fast path: no graph (~7s saved), HyDE parallel with sparse.
     # document_id scopes retrieval to a single uploaded document (doc-scoped chat).
     chunks, best_dense_score = await _stream_retriever.retrieve(
-        query=request.query,
+        query=search_query,
         db=db,
         top_k=request.top_k,
         domain=request.domain,
@@ -427,7 +433,7 @@ async def query_stream(
         if needs_web:
             yield f"data: {json.dumps({'type': 'token', 'content': '_Searching the web..._\n\n'})}\n\n"
             # search_web is sync (Tavily/httpx) — keep it off the event loop.
-            web_results = await asyncio.to_thread(search_web, request.query)
+            web_results = await asyncio.to_thread(search_web, search_query)
             if not web_results:
                 yield f"data: {json.dumps({'type': 'error', 'content': 'No relevant information found in the knowledge base or on the web.'})}\n\n"
                 yield "data: {\"type\": \"done\"}\n\n"
