@@ -26,10 +26,15 @@ class SparseRetriever:
                 c.chunk_index,
                 c.page_number,
                 d.domain,
-                ts_rank(c.search_vector, plainto_tsquery('english', :query)) AS score
+                ts_rank_cd(c.search_vector, q.tsq, 1) AS score
             FROM chunks c
             JOIN documents d ON c.document_id = d.id
-            WHERE c.search_vector @@ plainto_tsquery('english', :query)
+            CROSS JOIN (
+                -- plainto_tsquery ANDs every word, so a natural-language question
+                -- almost never matches. OR the terms and let ranking sort them.
+                SELECT replace(plainto_tsquery('english', :query)::text, '&', '|')::tsquery AS tsq
+            ) q
+            WHERE c.search_vector @@ q.tsq
               {domain_filter}
               {user_filter}
               {doc_filter}
